@@ -1,0 +1,2452 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MANUU Print Developer Site</title>
+  <meta name="description" content="Desktop-first web admin dashboard for MANUU Print with Supabase diagnostics, Guard Mode kill switch, daily print and earnings reports, database inspector, and SQL templates." />
+  <meta property="og:title" content="MANUU Print Developer Site" />
+  <meta property="og:description" content="Desktop-first web admin dashboard for MANUU Print with Supabase diagnostics, Guard Mode kill switch, daily print and earnings reports, database inspector, and SQL templates." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- Fonts: Plus Jakarta Sans + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            cream: '#FFFBF5',
+            terracotta: {
+              DEFAULT: '#F97316',
+              hover: '#EA580C',
+              soft: '#FFF7ED',
+            },
+            emeraldAccent: '#10B981',
+            sunny: '#FACC15',
+            sienna: '#DC2626',
+            ink: '#292524',
+            espresso: '#78716C',
+            stationeryBorder: '#E7E5E4',
+            darkCanvas: '#1C1917',
+            darkCard: '#292524',
+            darkBorder: '#44403C',
+            darkMuted: '#A8A29E',
+          },
+          borderRadius: {
+            card: '20px',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Prevent theme flash before paint -->
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('manuu_dev_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+  <!-- Supabase JS v2 via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    html {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background-color: #FFFBF5;
+      color: #292524;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    html.dark body {
+      background-color: #1C1917;
+      color: #F5F5F4;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .focus-ring:focus-visible {
+      outline: 2px solid #F97316;
+      outline-offset: 2px;
+    }
+    pre.sql-code {
+      scrollbar-width: thin;
+      scrollbar-color: #57534E transparent;
+    }
+    pre.sql-code::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    pre.sql-code::-webkit-scrollbar-thumb {
+      background-color: #57534E;
+      border-radius: 9999px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+    .card {
+      border-radius: 20px;
+      border-width: 1px;
+      border-style: solid;
+      background-color: #FFFFFF;
+      border-color: #E7E5E4;
+    }
+    html.dark .card {
+      background-color: #292524;
+      border-color: #44403C;
+    }
+    .card.card-amber {
+      background-color: rgba(255, 251, 235, 0.7);
+      border-color: #FCD34D;
+    }
+    html.dark .card.card-amber {
+      background-color: rgba(69, 26, 3, 0.28);
+      border-color: rgba(180, 83, 9, 0.65);
+    }
+    .card.card-danger {
+      border-color: #FECACA;
+    }
+    html.dark .card.card-danger {
+      border-color: rgba(127, 29, 29, 0.65);
+    }
+  </style>
+</head>
+<body class="min-h-screen transition-colors duration-150">
+
+  <!-- ===================== LOGIN GATE ===================== -->
+  <div id="login-screen" class="min-h-screen flex flex-col items-center justify-center px-6 py-12">
+    <div class="w-full max-w-md">
+      <!-- Top controls row for theme toggle on login -->
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-terracotta text-white flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+          </div>
+          <span class="font-bold tracking-tight text-base text-ink dark:text-stone-100">MANUU Print</span>
+        </div>
+        <button type="button" data-action="toggle-theme" aria-label="Toggle warm dark mode" class="focus-ring inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-xl border border-stationeryBorder dark:border-darkBorder bg-white dark:bg-darkCard text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 transition-colors whitespace-nowrap shrink-0">
+          <svg class="theme-icon-moon w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          <svg class="theme-icon-sun w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          <span class="theme-label">Dark</span>
+        </button>
+      </div>
+
+      <div class="card p-8">
+        <div class="mb-6">
+          <h1 class="text-2xl font-bold tracking-tight text-ink dark:text-stone-100">Developer Console Sign In</h1>
+          <p class="mt-2 text-sm text-espresso dark:text-darkMuted leading-relaxed">Enter your administrator credentials to unlock queue diagnostics, Guard Mode controls, and daily print reports.</p>
+        </div>
+
+        <form id="login-form" class="space-y-4" novalidate>
+          <div>
+            <label for="login-username" class="block text-sm font-medium text-ink dark:text-stone-200 mb-1.5">Username</label>
+            <input
+              id="login-username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              required
+              placeholder="Enter developer username"
+              class="focus-ring w-full h-11 px-3.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm text-ink dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
+            />
+          </div>
+
+          <div>
+            <label for="login-password" class="block text-sm font-medium text-ink dark:text-stone-200 mb-1.5">Password</label>
+            <div class="relative">
+              <input
+                id="login-password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+                placeholder="Enter password"
+                class="focus-ring w-full h-11 pl-3.5 pr-11 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm text-ink dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
+              />
+              <button
+                type="button"
+                id="toggle-login-pw"
+                aria-label="Show password"
+                class="focus-ring absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 rounded-lg"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              </button>
+            </div>
+          </div>
+
+          <p id="login-error" role="alert" class="hidden text-sm font-medium text-sienna dark:text-red-400"></p>
+
+          <button
+            id="login-submit-btn"
+            type="submit"
+            class="focus-ring w-full h-11 rounded-xl bg-terracotta hover:bg-terracotta-hover disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            <span id="login-submit-label">Unlock Dashboard</span>
+          </button>
+        </form>
+
+        <p class="mt-6 text-xs text-espresso dark:text-darkMuted text-center">Session persists only in this browser tab until you log out or close it.</p>
+      </div>
+
+      <footer class="mt-8 text-center text-xs tracking-widest text-stone-400 dark:text-stone-500 font-mono select-none">
+        MSR
+      </footer>
+    </div>
+  </div>
+
+  <!-- ===================== AUTHENTICATED DASHBOARD SHELL ===================== -->
+  <div id="dashboard-app" class="hidden min-h-screen flex">
+
+    <!-- Mobile sidebar backdrop -->
+    <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-stone-950/40 z-30 lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 bg-white dark:bg-darkCard border-r border-stationeryBorder dark:border-darkBorder flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-150">
+      <div class="h-16 px-5 flex items-center justify-between border-b border-stationeryBorder dark:border-darkBorder shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-terracotta text-white flex items-center justify-center shrink-0" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+          </div>
+          <span class="font-bold tracking-tight text-sm text-ink dark:text-stone-100 whitespace-nowrap truncate">MANUU Print</span>
+        </div>
+        <button id="close-sidebar-btn" type="button" aria-label="Close navigation" class="lg:hidden focus-ring p-1.5 rounded-lg text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Dashboard sections">
+        <button type="button" data-nav="overview" aria-current="page" class="nav-item focus-ring w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-800/60 transition-colors whitespace-nowrap text-left">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+          <span>Overview</span>
+        </button>
+
+        <button type="button" data-nav="daily-report" class="nav-item focus-ring w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-800/60 transition-colors whitespace-nowrap text-left">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          <span>Daily Report</span>
+        </button>
+
+        <button type="button" data-nav="guard-mode" class="nav-item focus-ring w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-800/60 transition-colors whitespace-nowrap text-left">
+          <span class="flex items-center gap-3">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            <span>Guard Mode</span>
+          </span>
+          <span id="sidebar-guard-state" class="text-[11px] font-mono font-semibold text-emeraldAccent">LIVE</span>
+        </button>
+
+        <button type="button" data-nav="inspector" class="nav-item focus-ring w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-800/60 transition-colors whitespace-nowrap text-left">
+          <span class="flex items-center gap-3">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+            <span>Database Inspector</span>
+          </span>
+          <span id="sidebar-jobs-count" class="text-xs font-mono tabular-nums text-espresso dark:text-darkMuted">0</span>
+        </button>
+
+        <button type="button" data-nav="sql-templates" class="nav-item focus-ring w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-800/60 transition-colors whitespace-nowrap text-left">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+          <span>SQL Templates</span>
+        </button>
+
+        <button type="button" data-nav="security" class="nav-item focus-ring w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-800/60 transition-colors whitespace-nowrap text-left">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+          <span>Security &amp; Settings</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-stationeryBorder dark:border-darkBorder space-y-3 shrink-0">
+        <div class="text-xs text-espresso dark:text-darkMuted space-y-1">
+          <div class="flex items-center justify-between">
+            <span>Realtime</span>
+            <span id="realtime-status" class="font-mono font-medium text-espresso dark:text-darkMuted">Connecting</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Last sync</span>
+            <span id="last-sync-time" class="font-mono tabular-nums">--:--:--</span>
+          </div>
+        </div>
+        <div class="pt-2 border-t border-stationeryBorder dark:border-darkBorder flex items-center justify-between text-xs text-espresso dark:text-darkMuted">
+          <span class="truncate" id="sidebar-username">Admin</span>
+          <span class="font-mono tracking-widest text-stone-400 dark:text-stone-500 select-none">MSR</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top bar -->
+      <header class="sticky top-0 z-20 h-16 px-4 sm:px-6 lg:px-8 bg-cream/95 dark:bg-darkCanvas/95 backdrop-blur border-b border-stationeryBorder dark:border-darkBorder flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="open-sidebar-btn" type="button" aria-label="Open navigation" class="lg:hidden focus-ring p-2 -ml-2 rounded-xl text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <div class="flex items-center gap-2 text-sm min-w-0">
+            <span class="hidden sm:inline text-espresso dark:text-darkMuted whitespace-nowrap shrink-0">Developer Site</span>
+            <span class="hidden sm:inline text-stone-300 dark:text-stone-600" aria-hidden="true">/</span>
+            <h1 id="topbar-title" class="font-bold text-ink dark:text-stone-100 tracking-tight truncate">Overview &amp; Diagnostics</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="refresh-btn" aria-label="Refresh data" class="focus-ring inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-white dark:bg-darkCard text-xs font-medium text-ink dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors whitespace-nowrap shrink-0">
+            <svg id="refresh-icon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+            <span class="hidden sm:inline">Refresh</span>
+          </button>
+
+          <button type="button" data-action="toggle-theme" aria-label="Toggle warm dark mode" class="focus-ring inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-white dark:bg-darkCard text-xs font-medium text-ink dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors whitespace-nowrap shrink-0">
+            <svg class="theme-icon-moon w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <svg class="theme-icon-sun w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+            <span class="hidden sm:inline theme-label">Dark</span>
+          </button>
+
+          <button type="button" id="logout-btn" class="focus-ring inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-ink dark:bg-stone-100 text-white dark:text-ink text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            <span>Logout / Lock</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Global inline error banner (if Supabase request fails) -->
+      <div id="global-error" class="hidden mx-4 sm:mx-6 lg:mx-8 mt-5 px-4 py-3 rounded-2xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-sm text-sienna dark:text-red-300 flex items-center justify-between gap-4" role="alert">
+        <span id="global-error-text"></span>
+        <button type="button" id="dismiss-error-btn" class="text-xs font-semibold underline whitespace-nowrap shrink-0">Dismiss</button>
+      </div>
+
+      <!-- Main content viewport -->
+      <main class="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+        <!-- ================= SECTION 1: OVERVIEW & DIAGNOSTICS ================= -->
+        <section id="section-overview" class="space-y-6" aria-labelledby="overview-heading">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <h2 id="overview-heading" class="text-2xl font-bold tracking-tight text-ink dark:text-stone-100">Overview &amp; Diagnostics</h2>
+              <p class="mt-1 text-sm text-espresso dark:text-darkMuted">Live counts from <span class="font-mono text-xs">public.print_jobs</span> and <span class="font-mono text-xs">public.app_settings</span>.</p>
+            </div>
+            <div class="text-xs text-espresso dark:text-darkMuted flex items-center gap-2 whitespace-nowrap">
+              <span>Project</span>
+              <span aria-hidden="true">·</span>
+              <span class="font-mono text-ink dark:text-stone-200">zkqomohqwqemtdhkqdlt</span>
+            </div>
+          </div>
+
+          <!-- App Status focal banner card -->
+          <div id="overview-status-card" class="card p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div class="space-y-1.5">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Current App Status</div>
+              <div class="flex flex-wrap items-baseline gap-3">
+                <span id="overview-status-label" class="text-3xl font-extrabold tracking-tight text-emeraldAccent">LIVE</span>
+                <span class="text-sm text-espresso dark:text-darkMuted" id="overview-status-sub">Student uploads and shop printing are currently active.</span>
+              </div>
+              <p id="overview-maintenance-preview" class="text-xs text-espresso dark:text-darkMuted pt-0.5 max-w-2xl"></p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <button type="button" data-nav="guard-mode" class="focus-ring px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-sm font-semibold transition-colors whitespace-nowrap">
+                Open Guard Mode
+              </button>
+              <button type="button" data-nav="inspector" class="focus-ring px-4 py-2.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm font-semibold text-ink dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors whitespace-nowrap">
+                Inspect Queue
+              </button>
+            </div>
+          </div>
+
+          <!-- Primary KPI Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="card p-5 space-y-2">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Total Jobs</div>
+              <div id="stat-total-jobs" class="text-3xl font-bold tracking-tight tabular-nums text-ink dark:text-stone-100">—</div>
+              <div class="text-xs text-espresso dark:text-darkMuted">All rows in <span class="font-mono">print_jobs</span></div>
+            </div>
+
+            <div class="card p-5 space-y-2">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Waiting Now</div>
+              <div id="stat-waiting-now" class="text-3xl font-bold tracking-tight tabular-nums text-terracotta">—</div>
+              <div id="stat-shop-queue-sub" class="text-xs text-espresso dark:text-darkMuted">— visible in shop queue</div>
+            </div>
+
+            <div class="card p-5 space-y-2">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Printed</div>
+              <div id="stat-printed-jobs" class="text-3xl font-bold tracking-tight tabular-nums text-emeraldAccent">—</div>
+              <div id="stat-other-status-sub" class="text-xs text-espresso dark:text-darkMuted">Completed print orders</div>
+            </div>
+
+            <div class="card p-5 space-y-2">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Estimated Storage Used</div>
+              <div id="stat-storage-mb" class="text-3xl font-bold tracking-tight tabular-nums text-ink dark:text-stone-100">—</div>
+              <div id="stat-storage-sub" class="text-xs text-espresso dark:text-darkMuted font-mono tabular-nums">Sum of file_size_bytes</div>
+            </div>
+          </div>
+
+          <!-- Secondary Breakdown Split -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+            <!-- At Shop vs Remote -->
+            <div class="card p-6 flex flex-col justify-between gap-5">
+              <div>
+                <h3 class="text-base font-bold text-ink dark:text-stone-100">Location Breakdown</h3>
+                <p class="mt-1 text-xs text-espresso dark:text-darkMuted">Distribution of orders by <span class="font-mono">location_status</span>.</p>
+              </div>
+              <div class="grid grid-cols-3 gap-4 pt-2 border-t border-stationeryBorder dark:border-darkBorder">
+                <div>
+                  <div class="text-xs text-espresso dark:text-darkMuted">At Shop</div>
+                  <div id="stat-at-shop" class="mt-1 text-2xl font-bold tabular-nums text-emeraldAccent">—</div>
+                </div>
+                <div>
+                  <div class="text-xs text-espresso dark:text-darkMuted">Remote</div>
+                  <div id="stat-remote" class="mt-1 text-2xl font-bold tabular-nums text-terracotta">—</div>
+                </div>
+                <div>
+                  <div class="text-xs text-espresso dark:text-darkMuted">Unknown</div>
+                  <div id="stat-location-unknown" class="mt-1 text-2xl font-bold tabular-nums text-espresso dark:text-darkMuted">—</div>
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <div class="h-2.5 w-full rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden flex" aria-hidden="true">
+                  <div id="bar-at-shop" class="bg-emeraldAccent transition-all duration-200" style="width:0%"></div>
+                  <div id="bar-remote" class="bg-terracotta transition-all duration-200" style="width:0%"></div>
+                  <div id="bar-unknown" class="bg-sunny transition-all duration-200" style="width:0%"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-espresso dark:text-darkMuted tabular-nums">
+                  <span>At Shop · Remote · Unknown</span>
+                  <span id="bar-summary-pct">—</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Diagnostics Summary -->
+            <div class="card p-6 flex flex-col justify-between gap-4">
+              <div>
+                <h3 class="text-base font-bold text-ink dark:text-stone-100">Queue &amp; Retention Diagnostics</h3>
+                <p class="mt-1 text-xs text-espresso dark:text-darkMuted">Operational checks computed from live database records.</p>
+              </div>
+              <dl class="divide-y divide-stationeryBorder dark:divide-darkBorder text-sm">
+                <div class="py-2.5 flex items-center justify-between">
+                  <dt class="text-espresso dark:text-darkMuted">Expired user jobs (<span class="font-mono text-xs">expires_at_user &lt;= now</span>)</dt>
+                  <dd id="diag-expired-count" class="font-mono font-semibold tabular-nums text-ink dark:text-stone-100">—</dd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between">
+                  <dt class="text-espresso dark:text-darkMuted">Hidden shop jobs (<span class="font-mono text-xs">shop_visible = false</span>)</dt>
+                  <dd id="diag-hidden-count" class="font-mono font-semibold tabular-nums text-ink dark:text-stone-100">—</dd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between">
+                  <dt class="text-espresso dark:text-darkMuted">Estimated order value</dt>
+                  <dd id="diag-total-value" class="font-mono font-semibold tabular-nums text-ink dark:text-stone-100">—</dd>
+                </div>
+                <div class="py-2.5 flex items-center justify-between">
+                  <dt class="text-espresso dark:text-darkMuted">Daily report records (<span class="font-mono text-xs">daily_stats</span>)</dt>
+                  <dd id="diag-daily-count" class="font-mono font-semibold tabular-nums text-ink dark:text-stone-100">—</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+
+          <!-- Recent Activity Table Preview -->
+          <div class="card overflow-hidden">
+            <div class="px-6 py-4 border-b border-stationeryBorder dark:border-darkBorder flex items-center justify-between gap-4">
+              <div>
+                <h3 class="text-base font-bold text-ink dark:text-stone-100">Latest Print Jobs</h3>
+                <p class="text-xs text-espresso dark:text-darkMuted">Most recent submissions across the queue.</p>
+              </div>
+              <button type="button" data-nav="inspector" class="focus-ring text-xs font-semibold text-terracotta hover:underline whitespace-nowrap shrink-0">View all jobs</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left border-collapse">
+                <thead class="text-xs font-medium text-espresso dark:text-darkMuted border-b border-stationeryBorder dark:border-darkBorder">
+                  <tr>
+                    <th class="py-3 px-6 whitespace-nowrap">Token</th>
+                    <th class="py-3 px-4 whitespace-nowrap">Student</th>
+                    <th class="py-3 px-4 whitespace-nowrap">File</th>
+                    <th class="py-3 px-4 whitespace-nowrap text-right">Size</th>
+                    <th class="py-3 px-4 whitespace-nowrap text-right">Cost</th>
+                    <th class="py-3 px-4 whitespace-nowrap">Status</th>
+                    <th class="py-3 px-6 whitespace-nowrap text-right">Created</th>
+                  </tr>
+                </thead>
+                <tbody id="overview-recent-tbody" class="divide-y divide-stationeryBorder dark:divide-darkBorder">
+                  <tr><td colspan="7" class="py-8 px-6 text-center text-sm text-espresso dark:text-darkMuted">Loading print jobs...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SECTION 2: DAILY PRINT & EARNINGS REPORT ================= -->
+        <section id="section-daily-report" class="hidden space-y-6" aria-labelledby="daily-heading">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <h2 id="daily-heading" class="text-2xl font-bold tracking-tight text-ink dark:text-stone-100">Daily Print &amp; Earnings Report</h2>
+              <p class="mt-1 text-sm text-espresso dark:text-darkMuted">Connected to <span class="font-mono text-xs">public.daily_stats</span> ordered by <span class="font-mono text-xs">stat_date DESC</span>.</p>
+            </div>
+            <div class="text-xs text-espresso dark:text-darkMuted whitespace-nowrap">
+              <span>Today</span>
+              <span aria-hidden="true">·</span>
+              <span id="daily-today-label" class="font-mono text-ink dark:text-stone-200">—</span>
+            </div>
+          </div>
+
+          <!-- Live Currently Waiting in Shop Queue Banner -->
+          <div class="card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Currently Waiting in Shop Queue</div>
+              <p class="text-sm text-espresso dark:text-darkMuted">Live count from <span class="font-mono text-xs">print_jobs</span> where <span class="font-mono text-xs">shop_visible = true</span> and <span class="font-mono text-xs">status = 'WAITING'</span>.</p>
+            </div>
+            <div class="flex items-baseline gap-3 shrink-0">
+              <span id="daily-live-shop-waiting" class="text-4xl font-extrabold tracking-tight tabular-nums text-terracotta">—</span>
+              <span id="daily-live-shop-waiting-label" class="text-sm font-medium text-espresso dark:text-darkMuted">jobs waiting</span>
+            </div>
+          </div>
+
+          <!-- Today's Summary Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="card p-5 space-y-2">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Files Printed (Today)</div>
+              <div id="today-jobs-printed" class="text-3xl font-bold tracking-tight tabular-nums text-ink dark:text-stone-100">0</div>
+              <div id="today-record-note" class="text-xs text-espresso dark:text-darkMuted">From daily_stats</div>
+            </div>
+
+            <div class="card p-5 space-y-2">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Total Pages Printed</div>
+              <div id="today-pages-printed" class="text-3xl font-bold tracking-tight tabular-nums text-terracotta">0</div>
+              <div class="text-xs text-espresso dark:text-darkMuted">Pages completed today</div>
+            </div>
+
+            <div class="card p-5 space-y-2">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Total Earning (₹)</div>
+              <div id="today-total-earning" class="text-3xl font-bold tracking-tight tabular-nums text-emeraldAccent">₹0.00</div>
+              <div class="text-xs text-espresso dark:text-darkMuted">Recorded daily revenue</div>
+            </div>
+
+            <div class="card p-5 space-y-2">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Missed / Expired Jobs</div>
+              <div id="today-jobs-missed" class="text-3xl font-bold tracking-tight tabular-nums text-amber-600 dark:text-sunny">0</div>
+              <div class="text-xs text-espresso dark:text-darkMuted">Uncollected today</div>
+            </div>
+          </div>
+
+          <!-- Daily History Table -->
+          <div class="card overflow-hidden">
+            <div class="px-6 py-4 border-b border-stationeryBorder dark:border-darkBorder flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-ink dark:text-stone-100">Daily History</h3>
+                <p class="text-xs text-espresso dark:text-darkMuted">Ordered by <span class="font-mono">stat_date DESC</span>.</p>
+              </div>
+              <span id="daily-history-count" class="text-xs font-mono tabular-nums text-espresso dark:text-darkMuted">0 days</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left border-collapse">
+                <thead class="text-xs font-medium text-espresso dark:text-darkMuted border-b border-stationeryBorder dark:border-darkBorder">
+                  <tr>
+                    <th class="py-3 px-6 whitespace-nowrap">Date</th>
+                    <th class="py-3 px-4 whitespace-nowrap text-right">Files Printed</th>
+                    <th class="py-3 px-4 whitespace-nowrap text-right">Pages Printed</th>
+                    <th class="py-3 px-4 whitespace-nowrap text-right">Earning (₹)</th>
+                    <th class="py-3 px-6 whitespace-nowrap text-right">Missed Jobs</th>
+                  </tr>
+                </thead>
+                <tbody id="daily-history-tbody" class="divide-y divide-stationeryBorder dark:divide-darkBorder">
+                  <tr><td colspan="5" class="py-10 px-6 text-center text-sm text-espresso dark:text-darkMuted">Loading daily statistics...</td></tr>
+                </tbody>
+                <tfoot id="daily-history-tfoot" class="hidden border-t border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas/60 font-semibold text-sm">
+                  <tr>
+                    <td class="py-3 px-6 text-ink dark:text-stone-100">All-time totals</td>
+                    <td id="sum-jobs-printed" class="py-3 px-4 text-right font-mono tabular-nums text-ink dark:text-stone-100">0</td>
+                    <td id="sum-pages-printed" class="py-3 px-4 text-right font-mono tabular-nums text-ink dark:text-stone-100">0</td>
+                    <td id="sum-total-earning" class="py-3 px-4 text-right font-mono tabular-nums text-emeraldAccent">₹0.00</td>
+                    <td id="sum-jobs-missed" class="py-3 px-6 text-right font-mono tabular-nums text-amber-600 dark:text-sunny">0</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SECTION 3: GUARD MODE ================= -->
+        <section id="section-guard-mode" class="hidden space-y-6" aria-labelledby="guard-heading">
+          <div>
+            <h2 id="guard-heading" class="text-2xl font-bold tracking-tight text-ink dark:text-stone-100">Guard Mode</h2>
+            <p class="mt-1 text-sm text-espresso dark:text-darkMuted">Emergency kill switch controlling <span class="font-mono text-xs">public.app_settings</span> in real time.</p>
+          </div>
+
+          <div id="guard-card" class="card card-danger p-6 sm:p-8 space-y-6">
+            <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-6 border-b border-stationeryBorder dark:border-darkBorder">
+              <div class="space-y-2">
+                <div class="text-xs font-medium text-sienna dark:text-red-400">App Availability Control</div>
+                <div class="flex flex-wrap items-baseline gap-3">
+                  <span id="guard-state-heading" class="text-3xl font-extrabold tracking-tight text-emeraldAccent">App is LIVE</span>
+                  <span id="guard-updated-at" class="text-xs font-mono tabular-nums text-espresso dark:text-darkMuted"></span>
+                </div>
+                <p id="guard-state-desc" class="text-sm text-espresso dark:text-darkMuted max-w-xl leading-relaxed">
+                  Students can currently submit print jobs and view their token queue. Discontinuing the app immediately switches clients to maintenance mode.
+                </p>
+              </div>
+              <div class="shrink-0">
+                <button
+                  type="button"
+                  id="guard-toggle-btn"
+                  class="focus-ring px-5 py-3 rounded-xl bg-sienna hover:bg-red-700 text-white text-sm font-semibold transition-colors whitespace-nowrap"
+                >
+                  Discontinue / Pause App
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-3 max-w-2xl">
+              <label for="maintenance-message-input" class="block text-sm font-semibold text-ink dark:text-stone-100">
+                Maintenance Message (<span class="font-mono font-normal text-xs text-espresso dark:text-darkMuted">app_settings.maintenance_message</span>)
+              </label>
+              <textarea
+                id="maintenance-message-input"
+                rows="3"
+                placeholder="MANUU Print is temporarily paused for maintenance. Please check back later."
+                class="focus-ring w-full p-3.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm text-ink dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
+              ></textarea>
+              <div class="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  id="save-message-btn"
+                  class="focus-ring px-4 py-2.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-white dark:bg-darkCard hover:bg-stone-50 dark:hover:bg-stone-800 text-sm font-semibold text-ink dark:text-stone-100 transition-colors whitespace-nowrap"
+                >
+                  Save Message
+                </button>
+                <span class="text-xs text-espresso dark:text-darkMuted">Toggling app status always requires your Guard Mode password.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Guard Mode checklist summary -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="card p-5 space-y-1">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">app_enabled</div>
+              <div id="guard-raw-enabled" class="font-mono text-lg font-bold text-ink dark:text-stone-100">true</div>
+            </div>
+            <div class="card p-5 space-y-1">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">guard_mode_enabled</div>
+              <div id="guard-raw-flag" class="font-mono text-lg font-bold text-ink dark:text-stone-100">false</div>
+            </div>
+            <div class="card p-5 space-y-1">
+              <div class="text-xs font-medium text-espresso dark:text-darkMuted">Settings Row ID</div>
+              <div id="guard-row-id" class="font-mono text-lg font-bold tabular-nums text-ink dark:text-stone-100">1</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SECTION 4: DATABASE INSPECTOR ================= -->
+        <section id="section-inspector" class="hidden space-y-6" aria-labelledby="inspector-heading">
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div>
+              <h2 id="inspector-heading" class="text-2xl font-bold tracking-tight text-ink dark:text-stone-100">Database Inspector</h2>
+              <p class="mt-1 text-sm text-espresso dark:text-darkMuted">Search, filter, export, and clean rows in <span class="font-mono text-xs">public.print_jobs</span>.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="bulk-delete-expired-btn" class="focus-ring px-3.5 py-2 rounded-xl border border-red-200 dark:border-red-900/60 bg-white dark:bg-darkCard text-sienna dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-semibold transition-colors whitespace-nowrap">
+                Delete Expired Jobs
+              </button>
+              <button type="button" id="clear-hidden-btn" class="focus-ring px-3.5 py-2 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-white dark:bg-darkCard text-ink dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 text-xs font-semibold transition-colors whitespace-nowrap">
+                Clear Hidden Shop Jobs
+              </button>
+              <button type="button" id="export-csv-btn" class="focus-ring px-3.5 py-2 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold transition-colors whitespace-nowrap">
+                Export Queue as CSV
+              </button>
+            </div>
+          </div>
+
+          <!-- Search & Filter Toolbar -->
+          <div class="card p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div class="relative flex-1 max-w-md">
+              <label for="inspector-search" class="sr-only">Search print jobs</label>
+              <svg class="w-4 h-4 text-espresso dark:text-darkMuted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input
+                id="inspector-search"
+                type="search"
+                placeholder="Search token, student name, or filename..."
+                class="focus-ring w-full h-10 pl-10 pr-3.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm text-ink dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500"
+              />
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1 p-1 rounded-xl bg-stone-100 dark:bg-stone-800" role="group" aria-label="Filter by status">
+                <button type="button" data-status-filter="ALL" class="status-filter-btn focus-ring px-3 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-darkCard text-ink dark:text-stone-100 transition-colors whitespace-nowrap">All</button>
+                <button type="button" data-status-filter="WAITING" class="status-filter-btn focus-ring px-3 py-1.5 text-xs font-medium rounded-lg text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 transition-colors whitespace-nowrap">Waiting</button>
+                <button type="button" data-status-filter="PRINTED" class="status-filter-btn focus-ring px-3 py-1.5 text-xs font-medium rounded-lg text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 transition-colors whitespace-nowrap">Printed</button>
+                <button type="button" data-status-filter="EXPIRED" class="status-filter-btn focus-ring px-3 py-1.5 text-xs font-medium rounded-lg text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 transition-colors whitespace-nowrap">Expired</button>
+              </div>
+
+              <label for="location-filter" class="sr-only">Filter by location</label>
+              <select id="location-filter" class="focus-ring h-10 px-3 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-xs font-medium text-ink dark:text-stone-100">
+                <option value="ALL">All locations</option>
+                <option value="AT_SHOP">At Shop</option>
+                <option value="REMOTE">Remote</option>
+                <option value="UNKNOWN">Unknown</option>
+              </select>
+
+              <label for="visibility-filter" class="sr-only">Filter by shop visibility</label>
+              <select id="visibility-filter" class="focus-ring h-10 px-3 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-xs font-medium text-ink dark:text-stone-100">
+                <option value="ALL">All visibility</option>
+                <option value="VISIBLE">Shop visible</option>
+                <option value="HIDDEN">Hidden from shop</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Table Card -->
+          <div class="card overflow-hidden">
+            <div class="px-6 py-3 border-b border-stationeryBorder dark:border-darkBorder flex items-center justify-between text-xs text-espresso dark:text-darkMuted">
+              <span id="inspector-result-count" class="font-mono tabular-nums">0 rows</span>
+              <span>Click Delete to remove a single row from Supabase</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left border-collapse">
+                <thead class="text-xs font-medium text-espresso dark:text-darkMuted border-b border-stationeryBorder dark:border-darkBorder">
+                  <tr>
+                    <th class="py-3 px-5 whitespace-nowrap">Token</th>
+                    <th class="py-3 px-4 whitespace-nowrap">Student Name</th>
+                    <th class="py-3 px-4 whitespace-nowrap">File Type</th>
+                    <th class="py-3 px-4 whitespace-nowrap text-right">Size</th>
+                    <th class="py-3 px-4 whitespace-nowrap text-right">Cost</th>
+                    <th class="py-3 px-4 whitespace-nowrap">Location</th>
+                    <th class="py-3 px-4 whitespace-nowrap">Status</th>
+                    <th class="py-3 px-4 whitespace-nowrap">Created At</th>
+                    <th class="py-3 px-5 whitespace-nowrap text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="inspector-tbody" class="divide-y divide-stationeryBorder dark:divide-darkBorder">
+                  <tr><td colspan="9" class="py-10 px-6 text-center text-sm text-espresso dark:text-darkMuted">Loading print jobs...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= SECTION 5: SQL TEMPLATES & QUICK LINKS ================= -->
+        <section id="section-sql-templates" class="hidden space-y-6" aria-labelledby="sql-heading">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <h2 id="sql-heading" class="text-2xl font-bold tracking-tight text-ink dark:text-stone-100">SQL Templates &amp; Quick Links</h2>
+              <p class="mt-1 text-sm text-espresso dark:text-darkMuted">Ready-to-copy maintenance SQL scripts tailored for your MANUU Print schema.</p>
+            </div>
+            <a
+              id="supabase-sql-link"
+              href="https://supabase.com/dashboard/project/zkqomohqwqemtdhkqdlt/sql/new"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="focus-ring inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 self-start md:self-auto"
+            >
+              <span>Open Supabase SQL Editor</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+            </a>
+          </div>
+
+          <!-- Security Notice -->
+          <div class="card card-amber p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="text-sm font-bold text-ink dark:text-stone-100">Security Notice: DDL &amp; Arbitrary SQL Execution</div>
+              <p class="text-sm text-espresso dark:text-stone-300 leading-relaxed max-w-3xl">
+                Running DDL or arbitrary SQL statements (<span class="font-mono text-xs">CREATE TABLE</span>, <span class="font-mono text-xs">ALTER TABLE</span>, <span class="font-mono text-xs">DROP TABLE</span>, <span class="font-mono text-xs">pg_cron</span>) requires privileged credentials and must never run from a browser anon key. Copy a snippet below and run it directly in the Supabase SQL Editor.
+              </p>
+            </div>
+            <a
+              href="https://supabase.com/dashboard/project/zkqomohqwqemtdhkqdlt"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="focus-ring px-4 py-2 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-white dark:bg-darkCard text-xs font-semibold text-ink dark:text-stone-100 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
+            >
+              Project Dashboard
+            </a>
+          </div>
+
+          <!-- SQL Snippet Cards Grid -->
+          <div id="sql-snippets-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ================= SECTION 6: SECURITY & CREDENTIALS ================= -->
+        <section id="section-security" class="hidden space-y-6" aria-labelledby="security-heading">
+          <div>
+            <h2 id="security-heading" class="text-2xl font-bold tracking-tight text-ink dark:text-stone-100">Security &amp; Credentials</h2>
+            <p class="mt-1 text-sm text-espresso dark:text-darkMuted">Manage administrator login and Guard Mode credentials stored in <span class="font-mono text-xs">public.app_settings</span> (row <span class="font-mono text-xs">id = 1</span>).</p>
+          </div>
+
+          <div class="card p-6 sm:p-8 max-w-2xl">
+            <form id="security-form" class="space-y-5" novalidate>
+              <div>
+                <label for="sec-dev-username" class="block text-sm font-semibold text-ink dark:text-stone-100 mb-1.5">Developer Username</label>
+                <input
+                  id="sec-dev-username"
+                  type="text"
+                  required
+                  autocomplete="username"
+                  placeholder="Enter developer username"
+                  class="focus-ring w-full h-11 px-3.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm text-ink dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
+                />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="sec-dev-password" class="block text-sm font-semibold text-ink dark:text-stone-100 mb-1.5">New Developer Password</label>
+                  <div class="relative">
+                    <input
+                      id="sec-dev-password"
+                      type="password"
+                      autocomplete="new-password"
+                      placeholder="Leave blank to keep current"
+                      class="focus-ring w-full h-11 pl-3.5 pr-11 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm text-ink dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
+                    />
+                    <button
+                      type="button"
+                      id="toggle-sec-dev-pw"
+                      aria-label="Show new developer password"
+                      class="focus-ring absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 rounded-lg"
+                    >
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="sec-guard-password" class="block text-sm font-semibold text-ink dark:text-stone-100 mb-1.5">New Guard Mode Password</label>
+                  <div class="relative">
+                    <input
+                      id="sec-guard-password"
+                      type="password"
+                      autocomplete="new-password"
+                      placeholder="Leave blank to keep current"
+                      class="focus-ring w-full h-11 pl-3.5 pr-11 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm text-ink dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
+                    />
+                    <button
+                      type="button"
+                      id="toggle-sec-guard-pw"
+                      aria-label="Show new Guard Mode password"
+                      class="focus-ring absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 rounded-lg"
+                    >
+                      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-4 border-t border-stationeryBorder dark:border-darkBorder space-y-2">
+                <label for="sec-current-password" class="block text-sm font-semibold text-ink dark:text-stone-100">Current Developer Password <span class="text-sienna dark:text-red-400">*</span></label>
+                <p class="text-xs text-espresso dark:text-darkMuted">Required to confirm and save any changes to Supabase.</p>
+                <div class="relative max-w-sm">
+                  <input
+                    id="sec-current-password"
+                    type="password"
+                    required
+                    autocomplete="current-password"
+                    placeholder="Enter current developer password"
+                    class="focus-ring w-full h-11 pl-3.5 pr-11 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm text-ink dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 transition-colors"
+                  />
+                  <button
+                    type="button"
+                    id="toggle-sec-current-pw"
+                    aria-label="Show current developer password"
+                    class="focus-ring absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100 rounded-lg"
+                  >
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  </button>
+                </div>
+              </div>
+
+              <p id="security-error" role="alert" class="hidden text-sm font-medium text-sienna dark:text-red-400"></p>
+
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  id="security-save-btn"
+                  type="submit"
+                  class="focus-ring px-5 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta-hover disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors whitespace-nowrap"
+                >
+                  Save Changes
+                </button>
+                <span id="security-updated-at" class="text-xs font-mono tabular-nums text-espresso dark:text-darkMuted"></span>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <footer class="pt-6 pb-2 border-t border-stationeryBorder dark:border-darkBorder flex items-center justify-between text-xs text-espresso dark:text-darkMuted">
+          <span>MANUU Print Developer Site</span>
+          <span class="font-mono tracking-widest text-stone-400 dark:text-stone-500 select-none">MSR</span>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================== GUARD MODE PASSWORD MODAL ===================== -->
+  <div id="guard-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/50 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="guard-modal-title">
+    <div class="card w-full max-w-md p-6 sm:p-7 space-y-5 shadow-xl">
+      <div class="space-y-1.5">
+        <h3 id="guard-modal-title" class="text-lg font-bold text-ink dark:text-stone-100">Confirm App Status Change</h3>
+        <p id="guard-modal-desc" class="text-sm text-espresso dark:text-darkMuted leading-relaxed">
+          Enter your Guard Mode password to update <span class="font-mono text-xs">app_settings.app_enabled</span> in Supabase.
+        </p>
+      </div>
+
+      <form id="guard-modal-form" class="space-y-4" novalidate>
+        <div>
+          <label for="guard-modal-password" class="block text-sm font-medium text-ink dark:text-stone-200 mb-1.5">Guard Mode Password</label>
+          <input
+            id="guard-modal-password"
+            type="password"
+            required
+            autocomplete="off"
+            placeholder="Enter Guard Mode password"
+            class="focus-ring w-full h-11 px-3.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas text-sm text-ink dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500"
+          />
+          <p id="guard-modal-error" role="alert" class="hidden mt-2 text-xs font-medium text-sienna dark:text-red-400"></p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" id="guard-modal-cancel" class="focus-ring px-4 py-2.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-white dark:bg-darkCard text-sm font-semibold text-ink dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors">
+            Cancel
+          </button>
+          <button type="submit" id="guard-modal-confirm" class="focus-ring px-4 py-2.5 rounded-xl bg-sienna hover:bg-red-700 text-white text-sm font-semibold transition-colors">
+            Confirm
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== GENERIC CONFIRMATION MODAL (DELETES) ===================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/50 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="card w-full max-w-md p-6 sm:p-7 space-y-5 shadow-xl">
+      <div class="space-y-1.5">
+        <h3 id="confirm-modal-title" class="text-lg font-bold text-ink dark:text-stone-100">Confirm Action</h3>
+        <p id="confirm-modal-desc" class="text-sm text-espresso dark:text-darkMuted leading-relaxed"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="confirm-modal-cancel" class="focus-ring px-4 py-2.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-white dark:bg-darkCard text-sm font-semibold text-ink dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors">
+          Cancel
+        </button>
+        <button type="button" id="confirm-modal-ok" class="focus-ring px-4 py-2.5 rounded-xl bg-sienna hover:bg-red-700 text-white text-sm font-semibold transition-colors">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== TOAST CONTAINER ===================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- ===================== APPLICATION SCRIPT ===================== -->
+  <script>
+    // =========================================================================
+    // SUPABASE CONFIGURATION
+    // Credentials are stored in public.app_settings (row id = 1), not here.
+    // =========================================================================
+    const SUPABASE_URL = "https://zkqomohqwqemtdhkqdlt.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprcW9tb2hxd3FlbXRkaGtxZGx0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2NTIxMzksImV4cCI6MjExNDIyODEzOX0.aYzUkEQmgw4JmElLgRlSldaPdptpJZJs8oHPctditBs";
+
+    const SESSION_KEY = "manuu_dev_auth";
+    const SESSION_USER_KEY = "manuu_dev_user";
+    const THEME_KEY = "manuu_dev_theme";
+    const PROJECT_REF = (SUPABASE_URL.match(/^https:\/\/([^.]+)\.supabase\.co/) || [])[1] || "";
+
+    // Pure SQL templates tailored to MANUU Print schema
+    const SQL_TEMPLATES = [
+      {
+        id: "create-tables",
+        title: "Create Tables (print_jobs, app_settings, daily_stats)",
+        description: "Creates core queue, kill-switch settings, and daily print & earnings reporting tables.",
+        sql: `-- 1. Print jobs queue
+CREATE TABLE IF NOT EXISTS public.print_jobs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  token_number text NOT NULL,
+  device_id text,
+  student_name text NOT NULL DEFAULT 'Student',
+  file_url text,
+  file_path text,
+  file_name text,
+  file_size_bytes bigint NOT NULL DEFAULT 0,
+  file_type text NOT NULL DEFAULT 'PDF',
+  is_color boolean NOT NULL DEFAULT false,
+  copies integer NOT NULL DEFAULT 1,
+  page_range text DEFAULT 'All',
+  page_count integer NOT NULL DEFAULT 1,
+  is_double_sided boolean NOT NULL DEFAULT false,
+  estimated_cost numeric(10,2) NOT NULL DEFAULT 0,
+  distance_meters numeric,
+  location_status text NOT NULL DEFAULT 'UNKNOWN',
+  status text NOT NULL DEFAULT 'WAITING',
+  shop_visible boolean NOT NULL DEFAULT true,
+  counted_in_stats boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at_shop timestamptz DEFAULT (now() + interval '1 hour'),
+  expires_at_user timestamptz DEFAULT (now() + interval '5 days')
+);
+
+-- 2. Singleton app settings (Guard Mode kill switch & developer credentials)
+CREATE TABLE IF NOT EXISTS public.app_settings (
+  id integer PRIMARY KEY,
+  app_enabled boolean NOT NULL DEFAULT true,
+  guard_mode_enabled boolean NOT NULL DEFAULT false,
+  maintenance_message text NOT NULL DEFAULT 'MANUU Print is temporarily paused for maintenance. Please check back later.',
+  dev_username text NOT NULL DEFAULT 'admin',
+  dev_password text NOT NULL DEFAULT 'CHANGE_ME_BEFORE_USE',
+  guard_mode_password text NOT NULL DEFAULT 'CHANGE_ME_GUARD_BEFORE_USE',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.app_settings (id, app_enabled, guard_mode_enabled)
+VALUES (1, true, false)
+ON CONFLICT (id) DO NOTHING;
+
+-- 3. Daily print & earnings stats
+CREATE TABLE IF NOT EXISTS public.daily_stats (
+  stat_date date PRIMARY KEY,
+  jobs_printed integer NOT NULL DEFAULT 0,
+  pages_printed integer NOT NULL DEFAULT 0,
+  total_earning numeric(10,2) NOT NULL DEFAULT 0,
+  jobs_missed integer NOT NULL DEFAULT 0
+);`
+      },
+      {
+        id: "fix-401-rls",
+        title: "Fix 401 / RLS Policies",
+        description: "Grants table access policies for the anon key used by the app and developer dashboard.",
+        sql: `-- Enable Row Level Security
+ALTER TABLE public.print_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.daily_stats ENABLE ROW LEVEL SECURITY;
+
+-- Replace policies cleanly
+DROP POLICY IF EXISTS "allow_anon_all_print_jobs" ON public.print_jobs;
+CREATE POLICY "allow_anon_all_print_jobs"
+  ON public.print_jobs FOR ALL TO anon
+  USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "allow_anon_select_app_settings" ON public.app_settings;
+CREATE POLICY "allow_anon_select_app_settings"
+  ON public.app_settings FOR SELECT TO anon
+  USING (true);
+
+DROP POLICY IF EXISTS "allow_anon_update_app_settings" ON public.app_settings;
+CREATE POLICY "allow_anon_update_app_settings"
+  ON public.app_settings FOR UPDATE TO anon
+  USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "allow_anon_all_daily_stats" ON public.daily_stats;
+CREATE POLICY "allow_anon_all_daily_stats"
+  ON public.daily_stats FOR ALL TO anon
+  USING (true) WITH CHECK (true);
+
+-- Enable Realtime replication
+ALTER PUBLICATION supabase_realtime ADD TABLE public.print_jobs;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.daily_stats;`
+      },
+      {
+        id: "bucket-50mb",
+        title: "Increase Bucket Size to 50MB",
+        description: "Raises the print-files storage bucket upload limit to 50 MB (52,428,800 bytes).",
+        sql: `UPDATE storage.buckets
+SET file_size_limit = 52428800,
+    allowed_mime_types = ARRAY[
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ]
+WHERE id = 'print-files';
+
+-- Verify updated bucket limit
+SELECT id, public, file_size_limit / (1024 * 1024) AS limit_mb
+FROM storage.buckets
+WHERE id = 'print-files';`
+      },
+      {
+        id: "pg-cron-autodelete",
+        title: "Auto-Delete Expired Jobs (pg_cron)",
+        description: "Schedules an hourly pg_cron job to purge expired rows from public.print_jobs.",
+        sql: `-- Enable pg_cron extension (Supabase Dashboard -> Database -> Extensions)
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+
+-- Remove previous schedule if it exists
+SELECT cron.unschedule('manuu-delete-expired-jobs')
+WHERE EXISTS (
+  SELECT 1 FROM cron.job WHERE jobname = 'manuu-delete-expired-jobs'
+);
+
+-- Delete jobs whose user retention window has elapsed (runs hourly)
+SELECT cron.schedule(
+  'manuu-delete-expired-jobs',
+  '0 * * * *',
+  $$
+    DELETE FROM public.print_jobs
+    WHERE expires_at_user IS NOT NULL
+      AND expires_at_user <= now();
+  $$
+);
+
+-- Check scheduled jobs
+SELECT jobid, jobname, schedule, active FROM cron.job;`
+      }
+    ];
+
+    // =========================================================================
+    // PURE HELPER FUNCTIONS (formatting, stats computation, CSV escaping)
+    // =========================================================================
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatBytesToMB(bytes) {
+      const n = Number(bytes) || 0;
+      return (n / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function formatFileSize(bytes) {
+      const n = Number(bytes) || 0;
+      if (n < 1024) return n + " B";
+      if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+      return (n / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function formatCurrencyINR(amount) {
+      const n = Number(amount) || 0;
+      return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "—";
+      return d.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+    }
+
+    function formatStatDate(dateStr) {
+      if (!dateStr) return "—";
+      const parts = String(dateStr).split("-");
+      if (parts.length !== 3) return String(dateStr);
+      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (Number.isNaN(d.getTime())) return String(dateStr);
+      return d.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+    }
+
+    function getLocalTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return y + "-" + m + "-" + d;
+    }
+
+    function normalizeLocationBucket(loc) {
+      const val = String(loc || "UNKNOWN").toUpperCase();
+      if (val.includes("SHOP")) return "AT_SHOP";
+      if (val.includes("REMOTE")) return "REMOTE";
+      return "UNKNOWN";
+    }
+
+    function isJobExpired(job, nowMs) {
+      if (!job || !job.expires_at_user) return false;
+      const t = new Date(job.expires_at_user).getTime();
+      return !Number.isNaN(t) && t <= nowMs;
+    }
+
+    function computeOverviewMetrics(jobs, nowMs) {
+      const list = Array.isArray(jobs) ? jobs : [];
+      let waiting = 0;
+      let printed = 0;
+      let shopQueueWaiting = 0;
+      let atShop = 0;
+      let remote = 0;
+      let unknownLoc = 0;
+      let totalBytes = 0;
+      let expiredCount = 0;
+      let hiddenCount = 0;
+      let totalValue = 0;
+
+      for (const job of list) {
+        const status = String(job.status || "").toUpperCase();
+        if (status === "WAITING") {
+          waiting += 1;
+          if (job.shop_visible === true) shopQueueWaiting += 1;
+        } else if (status === "PRINTED") {
+          printed += 1;
+        }
+
+        const bucket = normalizeLocationBucket(job.location_status);
+        if (bucket === "AT_SHOP") atShop += 1;
+        else if (bucket === "REMOTE") remote += 1;
+        else unknownLoc += 1;
+
+        totalBytes += Number(job.file_size_bytes) || 0;
+        totalValue += Number(job.estimated_cost) || 0;
+        if (isJobExpired(job, nowMs)) expiredCount += 1;
+        if (job.shop_visible === false) hiddenCount += 1;
+      }
+
+      return {
+        total: list.length,
+        waiting,
+        printed,
+        otherStatus: Math.max(0, list.length - waiting - printed),
+        shopQueueWaiting,
+        atShop,
+        remote,
+        unknownLoc,
+        totalBytes,
+        expiredCount,
+        hiddenCount,
+        totalValue,
+      };
+    }
+
+    function filterPrintJobs(jobs, query, statusFilter, locationFilter, visibilityFilter) {
+      const q = String(query || "").trim().toLowerCase();
+      return (Array.isArray(jobs) ? jobs : []).filter((job) => {
+        if (statusFilter && statusFilter !== "ALL") {
+          if (String(job.status || "").toUpperCase() !== statusFilter) return false;
+        }
+        if (locationFilter && locationFilter !== "ALL") {
+          if (normalizeLocationBucket(job.location_status) !== locationFilter) return false;
+        }
+        if (visibilityFilter === "VISIBLE" && job.shop_visible !== true) return false;
+        if (visibilityFilter === "HIDDEN" && job.shop_visible !== false) return false;
+
+        if (q) {
+          const haystack = [
+            job.token_number,
+            job.student_name,
+            job.file_name,
+            job.file_type,
+            job.device_id,
+            job.status,
+          ].map((v) => String(v || "").toLowerCase()).join(" ");
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function computeDailyTotals(rows) {
+      let jobsPrinted = 0;
+      let pagesPrinted = 0;
+      let totalEarning = 0;
+      let jobsMissed = 0;
+      for (const row of Array.isArray(rows) ? rows : []) {
+        jobsPrinted += Number(row.jobs_printed) || 0;
+        pagesPrinted += Number(row.pages_printed) || 0;
+        totalEarning += Number(row.total_earning) || 0;
+        jobsMissed += Number(row.jobs_missed) || 0;
+      }
+      return { jobsPrinted, pagesPrinted, totalEarning, jobsMissed };
+    }
+
+    function escapeCsvCell(value) {
+      let str = String(value ?? "");
+      if (/^[=+\-@\t\r]/.test(str)) {
+        str = "'" + str;
+      }
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+
+    function buildJobsCsv(jobs) {
+      const headers = [
+        "Token",
+        "Student Name",
+        "File Name",
+        "File Type",
+        "Size (Bytes)",
+        "Size (MB)",
+        "Pages",
+        "Copies",
+        "Cost (INR)",
+        "Location",
+        "Status",
+        "Shop Visible",
+        "Created At",
+        "Expires At User",
+      ];
+      const rows = (Array.isArray(jobs) ? jobs : []).map((j) => [
+        j.token_number || "",
+        j.student_name || "",
+        j.file_name || "",
+        j.file_type || "",
+        Number(j.file_size_bytes) || 0,
+        ((Number(j.file_size_bytes) || 0) / (1024 * 1024)).toFixed(3),
+        Number(j.page_count) || 0,
+        Number(j.copies) || 1,
+        (Number(j.estimated_cost) || 0).toFixed(2),
+        j.location_status || "UNKNOWN",
+        j.status || "",
+        j.shop_visible ? "true" : "false",
+        j.created_at || "",
+        j.expires_at_user || "",
+      ].map(escapeCsvCell).join(","));
+      return [headers.map(escapeCsvCell).join(","), ...rows].join("\r\n");
+    }
+
+    function statusColorClass(status) {
+      const s = String(status || "").toUpperCase();
+      if (s === "PRINTED") return "text-emeraldAccent";
+      if (s === "WAITING") return "text-terracotta";
+      if (s === "EXPIRED" || s === "CANCELLED") return "text-sienna dark:text-red-400";
+      return "text-espresso dark:text-darkMuted";
+    }
+
+    function formatLocationText(loc) {
+      const bucket = normalizeLocationBucket(loc);
+      if (bucket === "AT_SHOP") return "At Shop";
+      if (bucket === "REMOTE") return "Remote";
+      return "Unknown";
+    }
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    let supabaseClient = null;
+    let realtimeChannels = [];
+    let pendingConfirmAction = null;
+    let pendingGuardTargetEnabled = null;
+
+    const state = {
+      activeSection: "overview",
+      printJobs: [],
+      appSettings: {
+        id: 1,
+        app_enabled: true,
+        guard_mode_enabled: false,
+        maintenance_message: "MANUU Print is temporarily paused for maintenance. Please check back later.",
+        dev_username: "",
+        dev_password: "",
+        guard_mode_password: "",
+        updated_at: null,
+      },
+      dailyStats: [],
+      loading: false,
+      searchQuery: "",
+      statusFilter: "ALL",
+      locationFilter: "ALL",
+      visibilityFilter: "ALL",
+    };
+
+    const SECTION_TITLES = {
+      "overview": "Overview & Diagnostics",
+      "daily-report": "Daily Print & Earnings Report",
+      "guard-mode": "Guard Mode",
+      "inspector": "Database Inspector",
+      "sql-templates": "SQL Templates & Quick Links",
+      "security": "Security & Credentials",
+    };
+
+    // =========================================================================
+    // THEME TOGGLE
+    // =========================================================================
+    function syncThemeButtons() {
+      const isDark = document.documentElement.classList.contains("dark");
+      document.querySelectorAll(".theme-icon-moon").forEach((el) => el.classList.toggle("hidden", isDark));
+      document.querySelectorAll(".theme-icon-sun").forEach((el) => el.classList.toggle("hidden", !isDark));
+      document.querySelectorAll(".theme-label").forEach((el) => {
+        el.textContent = isDark ? "Light" : "Dark";
+      });
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle("dark");
+      try {
+        localStorage.setItem(THEME_KEY, isDark ? "dark" : "light");
+      } catch (_) {}
+      syncThemeButtons();
+    }
+
+    // =========================================================================
+    // TOAST & ERROR BANNER
+    // =========================================================================
+    function showToast(message, tone = "neutral") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const toneClass = tone === "success"
+        ? "border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200 bg-white dark:bg-darkCard"
+        : tone === "error"
+        ? "border-red-200 dark:border-red-900 text-sienna dark:text-red-300 bg-white dark:bg-darkCard"
+        : "border-stationeryBorder dark:border-darkBorder text-ink dark:text-stone-100 bg-white dark:bg-darkCard";
+      toast.className = "pointer-events-auto max-w-sm px-4 py-3 rounded-2xl border shadow-lg text-sm font-medium transition-opacity duration-150 " + toneClass;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 180);
+      }, 3200);
+    }
+
+    function showGlobalError(msg) {
+      const el = document.getElementById("global-error");
+      document.getElementById("global-error-text").textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function hideGlobalError() {
+      document.getElementById("global-error").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // SUPABASE INITIALIZATION & REALTIME
+    // =========================================================================
+    function getSupabaseClient() {
+      if (supabaseClient) return supabaseClient;
+      if (!window.supabase || typeof window.supabase.createClient !== "function") {
+        throw new Error("Supabase JS library failed to load from CDN.");
+      }
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      return supabaseClient;
+    }
+
+    function updateRealtimeStatus(label) {
+      const el = document.getElementById("realtime-status");
+      if (!el) return;
+      el.textContent = label;
+      el.className = "font-mono font-medium " + (
+        label === "Connected"
+          ? "text-emeraldAccent"
+          : label === "Error"
+          ? "text-sienna dark:text-red-400"
+          : "text-espresso dark:text-darkMuted"
+      );
+    }
+
+    function teardownRealtime() {
+      if (!supabaseClient) return;
+      for (const ch of realtimeChannels) {
+        try {
+          supabaseClient.removeChannel(ch);
+        } catch (_) {}
+      }
+      realtimeChannels = [];
+    }
+
+    function subscribeRealtime() {
+      teardownRealtime();
+      let client;
+      try {
+        client = getSupabaseClient();
+      } catch (err) {
+        updateRealtimeStatus("Error");
+        showGlobalError(err.message);
+        return;
+      }
+
+      updateRealtimeStatus("Connecting");
+
+      const channel = client
+        .channel("manuu-dev-dashboard-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "print_jobs" }, () => {
+          fetchPrintJobs();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "app_settings" }, () => {
+          fetchAppSettings();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "daily_stats" }, () => {
+          fetchDailyStats();
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") updateRealtimeStatus("Connected");
+          else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") updateRealtimeStatus("Error");
+          else if (status === "CLOSED") updateRealtimeStatus("Closed");
+        });
+
+      realtimeChannels.push(channel);
+    }
+
+    // =========================================================================
+    // DATA FETCHERS
+    // =========================================================================
+    function stampLastSync() {
+      const el = document.getElementById("last-sync-time");
+      if (el) {
+        el.textContent = new Date().toLocaleTimeString("en-IN", { hour12: false });
+      }
+    }
+
+    async function fetchPrintJobs() {
+      const client = getSupabaseClient();
+      const { data, error } = await client
+        .from("print_jobs")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      state.printJobs = Array.isArray(data) ? data : [];
+      renderOverview();
+      renderDailyReport();
+      renderInspector();
+      stampLastSync();
+    }
+
+    async function fetchAppSettings() {
+      const client = getSupabaseClient();
+      const { data, error } = await client
+        .from("app_settings")
+        .select("*")
+        .eq("id", 1)
+        .limit(1);
+      if (error) throw error;
+      if (Array.isArray(data) && data.length > 0) {
+        state.appSettings = { ...state.appSettings, ...data[0] };
+      }
+      renderGuardMode();
+      renderSecuritySettings();
+      renderOverview();
+      stampLastSync();
+      return state.appSettings;
+    }
+
+    function renderSecuritySettings() {
+      const s = state.appSettings;
+      const userInput = document.getElementById("sec-dev-username");
+      if (userInput && document.activeElement !== userInput) {
+        userInput.value = s.dev_username || "";
+      }
+      const updatedEl = document.getElementById("security-updated-at");
+      if (updatedEl) {
+        updatedEl.textContent = s.updated_at ? "Last updated " + formatDateTime(s.updated_at) : "";
+      }
+      const sidebarUser = document.getElementById("sidebar-username");
+      if (sidebarUser && s.dev_username) {
+        sidebarUser.textContent = s.dev_username;
+      }
+    }
+
+    async function fetchDailyStats() {
+      const client = getSupabaseClient();
+      const { data, error } = await client
+        .from("daily_stats")
+        .select("*")
+        .order("stat_date", { ascending: false });
+      if (error) throw error;
+      state.dailyStats = Array.isArray(data) ? data : [];
+      renderDailyReport();
+      renderOverview();
+      stampLastSync();
+    }
+
+    async function refreshAllData(showSuccessToast = false) {
+      if (state.loading) return;
+      state.loading = true;
+      const icon = document.getElementById("refresh-icon");
+      if (icon) icon.classList.add("animate-spin");
+      hideGlobalError();
+
+      try {
+        await Promise.all([
+          fetchPrintJobs(),
+          fetchAppSettings(),
+          fetchDailyStats(),
+        ]);
+        if (showSuccessToast) showToast("Synced latest data from Supabase.", "success");
+      } catch (err) {
+        const msg = err && err.message ? err.message : "Failed to load data from Supabase.";
+        showGlobalError(msg);
+      } finally {
+        state.loading = false;
+        if (icon) icon.classList.remove("animate-spin");
+      }
+    }
+
+    // =========================================================================
+    // RENDERERS
+    // =========================================================================
+    function renderOverview() {
+      const m = computeOverviewMetrics(state.printJobs, Date.now());
+      const appEnabled = state.appSettings.app_enabled !== false;
+
+      document.getElementById("sidebar-jobs-count").textContent = String(m.total);
+
+      const guardStateEl = document.getElementById("sidebar-guard-state");
+      guardStateEl.textContent = appEnabled ? "LIVE" : "PAUSED";
+      guardStateEl.className = "text-[11px] font-mono font-semibold " + (appEnabled ? "text-emeraldAccent" : "text-sienna dark:text-red-400");
+
+      const statusLabel = document.getElementById("overview-status-label");
+      const statusSub = document.getElementById("overview-status-sub");
+      const statusCard = document.getElementById("overview-status-card");
+      const msgPreview = document.getElementById("overview-maintenance-preview");
+
+      if (appEnabled) {
+        statusLabel.textContent = "LIVE";
+        statusLabel.className = "text-3xl font-extrabold tracking-tight text-emeraldAccent";
+        statusSub.textContent = "Student uploads and shop printing are currently active.";
+        statusCard.classList.remove("border-red-300", "dark:border-red-900");
+        msgPreview.textContent = "";
+      } else {
+        statusLabel.textContent = "DISCONTINUED";
+        statusLabel.className = "text-3xl font-extrabold tracking-tight text-sienna dark:text-red-400";
+        statusSub.textContent = "App is paused via Guard Mode.";
+        statusCard.classList.add("border-red-300", "dark:border-red-900");
+        msgPreview.textContent = "Message: " + (state.appSettings.maintenance_message || "—");
+      }
+
+      document.getElementById("stat-total-jobs").textContent = String(m.total);
+      document.getElementById("stat-waiting-now").textContent = String(m.waiting);
+      document.getElementById("stat-shop-queue-sub").textContent = m.shopQueueWaiting + " visible in shop queue";
+      document.getElementById("stat-printed-jobs").textContent = String(m.printed);
+      document.getElementById("stat-other-status-sub").textContent = m.otherStatus + " other / expired";
+      document.getElementById("stat-storage-mb").textContent = formatBytesToMB(m.totalBytes);
+      document.getElementById("stat-storage-sub").textContent = m.totalBytes.toLocaleString("en-IN") + " bytes total";
+
+      document.getElementById("stat-at-shop").textContent = String(m.atShop);
+      document.getElementById("stat-remote").textContent = String(m.remote);
+      document.getElementById("stat-location-unknown").textContent = String(m.unknownLoc);
+
+      const denom = m.total || 1;
+      const pctShop = Math.round((m.atShop / denom) * 100);
+      const pctRemote = Math.round((m.remote / denom) * 100);
+      const pctUnknown = m.total ? Math.max(0, 100 - pctShop - pctRemote) : 0;
+      document.getElementById("bar-at-shop").style.width = (m.total ? pctShop : 0) + "%";
+      document.getElementById("bar-remote").style.width = (m.total ? pctRemote : 0) + "%";
+      document.getElementById("bar-unknown").style.width = (m.total ? pctUnknown : 0) + "%";
+      document.getElementById("bar-summary-pct").textContent = m.total
+        ? pctShop + "% · " + pctRemote + "% · " + pctUnknown + "%"
+        : "No jobs yet";
+
+      document.getElementById("diag-expired-count").textContent = String(m.expiredCount);
+      document.getElementById("diag-hidden-count").textContent = String(m.hiddenCount);
+      document.getElementById("diag-total-value").textContent = formatCurrencyINR(m.totalValue);
+      document.getElementById("diag-daily-count").textContent = String(state.dailyStats.length);
+
+      const tbody = document.getElementById("overview-recent-tbody");
+      const recent = state.printJobs.slice(0, 6);
+      if (recent.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-10 px-6 text-center text-sm text-espresso dark:text-darkMuted">No print jobs found in <span class="font-mono">public.print_jobs</span>.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = recent.map((job) => `
+        <tr class="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
+          <td class="py-3 px-6 font-mono font-semibold text-ink dark:text-stone-100 whitespace-nowrap">${escapeHtml(job.token_number || "—")}</td>
+          <td class="py-3 px-4 text-ink dark:text-stone-200 whitespace-nowrap">${escapeHtml(job.student_name || "Student")}</td>
+          <td class="py-3 px-4 text-espresso dark:text-darkMuted max-w-[220px] truncate" title="${escapeHtml(job.file_name || "")}">${escapeHtml(job.file_name || job.file_type || "—")}</td>
+          <td class="py-3 px-4 text-right font-mono tabular-nums text-espresso dark:text-darkMuted whitespace-nowrap">${escapeHtml(formatFileSize(job.file_size_bytes))}</td>
+          <td class="py-3 px-4 text-right font-mono tabular-nums text-ink dark:text-stone-100 whitespace-nowrap">${escapeHtml(formatCurrencyINR(job.estimated_cost))}</td>
+          <td class="py-3 px-4 font-medium whitespace-nowrap ${statusColorClass(job.status)}">${escapeHtml(String(job.status || "—").toUpperCase())}</td>
+          <td class="py-3 px-6 text-right font-mono text-xs tabular-nums text-espresso dark:text-darkMuted whitespace-nowrap">${escapeHtml(formatDateTime(job.created_at))}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderDailyReport() {
+      const todayIso = getLocalTodayISO();
+      document.getElementById("daily-today-label").textContent = formatStatDate(todayIso);
+
+      const m = computeOverviewMetrics(state.printJobs, Date.now());
+      document.getElementById("daily-live-shop-waiting").textContent = String(m.shopQueueWaiting);
+      const waitingLabel = document.getElementById("daily-live-shop-waiting-label");
+      if (waitingLabel) {
+        waitingLabel.textContent = m.shopQueueWaiting === 1 ? "job waiting" : "jobs waiting";
+      }
+
+      const todayRow = state.dailyStats.find((r) => String(r.stat_date || "").slice(0, 10) === todayIso);
+      document.getElementById("today-jobs-printed").textContent = String(todayRow ? (Number(todayRow.jobs_printed) || 0) : 0);
+      document.getElementById("today-pages-printed").textContent = String(todayRow ? (Number(todayRow.pages_printed) || 0) : 0);
+      document.getElementById("today-total-earning").textContent = formatCurrencyINR(todayRow ? todayRow.total_earning : 0);
+      document.getElementById("today-jobs-missed").textContent = String(todayRow ? (Number(todayRow.jobs_missed) || 0) : 0);
+      document.getElementById("today-record-note").textContent = todayRow
+        ? "Synced from daily_stats"
+        : "No daily_stats row logged for today yet";
+
+      const countEl = document.getElementById("daily-history-count");
+      countEl.textContent = state.dailyStats.length + (state.dailyStats.length === 1 ? " day" : " days");
+
+      const tbody = document.getElementById("daily-history-tbody");
+      const tfoot = document.getElementById("daily-history-tfoot");
+
+      if (state.dailyStats.length === 0) {
+        tfoot.classList.add("hidden");
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-12 px-6 text-center">
+              <div class="max-w-md mx-auto space-y-2">
+                <p class="text-sm font-semibold text-ink dark:text-stone-100">No daily report rows yet</p>
+                <p class="text-xs text-espresso dark:text-darkMuted leading-relaxed">
+                  Once <span class="font-mono">public.daily_stats</span> receives daily rollups from the MANUU Print app, historical counts and earnings in ₹ will appear here automatically.
+                </p>
+              </div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const totals = computeDailyTotals(state.dailyStats);
+      document.getElementById("sum-jobs-printed").textContent = String(totals.jobsPrinted);
+      document.getElementById("sum-pages-printed").textContent = String(totals.pagesPrinted);
+      document.getElementById("sum-total-earning").textContent = formatCurrencyINR(totals.totalEarning);
+      document.getElementById("sum-jobs-missed").textContent = String(totals.jobsMissed);
+      tfoot.classList.remove("hidden");
+
+      tbody.innerHTML = state.dailyStats.map((row) => {
+        const isToday = String(row.stat_date || "").slice(0, 10) === todayIso;
+        return `
+          <tr class="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
+            <td class="py-3 px-6 font-medium text-ink dark:text-stone-100 whitespace-nowrap">
+              ${escapeHtml(formatStatDate(row.stat_date))}${isToday ? ' <span class="text-xs text-terracotta font-normal">· Today</span>' : ""}
+            </td>
+            <td class="py-3 px-4 text-right font-mono tabular-nums text-ink dark:text-stone-200 whitespace-nowrap">${Number(row.jobs_printed) || 0}</td>
+            <td class="py-3 px-4 text-right font-mono tabular-nums text-ink dark:text-stone-200 whitespace-nowrap">${Number(row.pages_printed) || 0}</td>
+            <td class="py-3 px-4 text-right font-mono font-semibold tabular-nums text-emeraldAccent whitespace-nowrap">${escapeHtml(formatCurrencyINR(row.total_earning))}</td>
+            <td class="py-3 px-6 text-right font-mono tabular-nums text-amber-600 dark:text-sunny whitespace-nowrap">${Number(row.jobs_missed) || 0}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderGuardMode() {
+      const s = state.appSettings;
+      const enabled = s.app_enabled !== false;
+      const heading = document.getElementById("guard-state-heading");
+      const desc = document.getElementById("guard-state-desc");
+      const btn = document.getElementById("guard-toggle-btn");
+      const updated = document.getElementById("guard-updated-at");
+      const input = document.getElementById("maintenance-message-input");
+
+      if (enabled) {
+        heading.textContent = "App is LIVE";
+        heading.className = "text-3xl font-extrabold tracking-tight text-emeraldAccent";
+        desc.textContent = "Students can currently submit print jobs and view their token queue. Discontinuing the app immediately switches clients to maintenance mode.";
+        btn.textContent = "Discontinue / Pause App";
+        btn.className = "focus-ring px-5 py-3 rounded-xl bg-sienna hover:bg-red-700 text-white text-sm font-semibold transition-colors whitespace-nowrap";
+      } else {
+        heading.textContent = "App is DISCONTINUED";
+        heading.className = "text-3xl font-extrabold tracking-tight text-sienna dark:text-red-400";
+        desc.textContent = "The app is currently paused. Students see the maintenance message below until you resume operations.";
+        btn.textContent = "Resume App";
+        btn.className = "focus-ring px-5 py-3 rounded-xl bg-emeraldAccent hover:bg-emerald-600 text-white text-sm font-semibold transition-colors whitespace-nowrap";
+      }
+
+      updated.textContent = s.updated_at ? "Updated " + formatDateTime(s.updated_at) : "";
+      if (document.activeElement !== input) {
+        input.value = s.maintenance_message || "";
+      }
+
+      document.getElementById("guard-raw-enabled").textContent = String(enabled);
+      document.getElementById("guard-raw-flag").textContent = String(Boolean(s.guard_mode_enabled));
+      document.getElementById("guard-row-id").textContent = String(s.id ?? 1);
+    }
+
+    function renderInspector() {
+      const filtered = filterPrintJobs(
+        state.printJobs,
+        state.searchQuery,
+        state.statusFilter,
+        state.locationFilter,
+        state.visibilityFilter
+      );
+      document.getElementById("inspector-result-count").textContent =
+        filtered.length + (filtered.length === 1 ? " row" : " rows") +
+        (filtered.length !== state.printJobs.length ? " (filtered from " + state.printJobs.length + ")" : "");
+
+      const tbody = document.getElementById("inspector-tbody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-12 px-6 text-center text-sm text-espresso dark:text-darkMuted">No matching print jobs found. Adjust your search or filters.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((job) => {
+        const token = job.token_number || "—";
+        const expired = isJobExpired(job, Date.now());
+        return `
+          <tr class="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition-colors">
+            <td class="py-3 px-5 font-mono font-semibold text-ink dark:text-stone-100 whitespace-nowrap">${escapeHtml(token)}</td>
+            <td class="py-3 px-4 text-ink dark:text-stone-200 whitespace-nowrap">
+              <div>${escapeHtml(job.student_name || "Student")}</div>
+              <div class="text-[11px] font-mono text-espresso dark:text-darkMuted">${escapeHtml(job.device_id || "—")}${job.shop_visible === false ? " · Hidden" : ""}</div>
+            </td>
+            <td class="py-3 px-4 text-espresso dark:text-darkMuted whitespace-nowrap">
+              <div class="font-medium text-ink dark:text-stone-200">${escapeHtml(job.file_type || "—")}</div>
+              <div class="text-[11px] max-w-[180px] truncate" title="${escapeHtml(job.file_name || "")}">${escapeHtml(job.file_name || "—")}</div>
+            </td>
+            <td class="py-3 px-4 text-right font-mono tabular-nums text-espresso dark:text-darkMuted whitespace-nowrap">${escapeHtml(formatFileSize(job.file_size_bytes))}</td>
+            <td class="py-3 px-4 text-right font-mono tabular-nums text-ink dark:text-stone-100 whitespace-nowrap">${escapeHtml(formatCurrencyINR(job.estimated_cost))}</td>
+            <td class="py-3 px-4 text-espresso dark:text-darkMuted whitespace-nowrap">${escapeHtml(formatLocationText(job.location_status))}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="font-semibold text-xs ${statusColorClass(job.status)}">${escapeHtml(String(job.status || "—").toUpperCase())}</span>
+              ${expired ? '<span class="block text-[11px] text-sienna dark:text-red-400">Expired</span>' : ""}
+            </td>
+            <td class="py-3 px-4 font-mono text-xs tabular-nums text-espresso dark:text-darkMuted whitespace-nowrap">${escapeHtml(formatDateTime(job.created_at))}</td>
+            <td class="py-3 px-5 text-right whitespace-nowrap">
+              <button
+                type="button"
+                data-delete-id="${escapeHtml(job.id)}"
+                data-delete-token="${escapeHtml(token)}"
+                aria-label="Delete job ${escapeHtml(token)}"
+                class="focus-ring px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 text-xs font-semibold text-sienna dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+              >
+                Delete
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderSqlTemplates() {
+      const grid = document.getElementById("sql-snippets-grid");
+      grid.innerHTML = SQL_TEMPLATES.map((tpl) => `
+        <article class="card p-5 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-ink dark:text-stone-100">${escapeHtml(tpl.title)}</h3>
+              <p class="mt-0.5 text-xs text-espresso dark:text-darkMuted">${escapeHtml(tpl.description)}</p>
+            </div>
+            <button
+              type="button"
+              data-copy-sql="${escapeHtml(tpl.id)}"
+              class="focus-ring px-3 py-1.5 rounded-xl border border-stationeryBorder dark:border-darkBorder bg-cream dark:bg-darkCanvas hover:bg-terracotta hover:text-white hover:border-terracotta text-xs font-semibold text-ink dark:text-stone-200 transition-colors whitespace-nowrap shrink-0"
+            >
+              Copy SQL
+            </button>
+          </div>
+          <pre class="sql-code flex-1 p-4 rounded-2xl bg-[#1C1917] text-stone-200 font-mono text-xs leading-relaxed overflow-x-auto max-h-80"><code>${escapeHtml(tpl.sql)}</code></pre>
+        </article>
+      `).join("");
+    }
+
+    // =========================================================================
+    // NAVIGATION
+    // =========================================================================
+    function setActiveSection(sectionId) {
+      if (!SECTION_TITLES[sectionId]) return;
+      state.activeSection = sectionId;
+
+      for (const key of Object.keys(SECTION_TITLES)) {
+        const el = document.getElementById("section-" + key);
+        if (el) el.classList.toggle("hidden", key !== sectionId);
+      }
+
+      document.getElementById("topbar-title").textContent = SECTION_TITLES[sectionId];
+
+      const ACTIVE_NAV_CLASSES = [
+        "bg-orange-50", "text-orange-700", "font-semibold",
+        "dark:bg-orange-500/15", "dark:text-orange-300",
+      ];
+      const INACTIVE_NAV_CLASSES = [
+        "text-espresso", "dark:text-darkMuted", "font-medium",
+        "hover:text-ink", "dark:hover:text-stone-100",
+        "hover:bg-stone-50", "dark:hover:bg-stone-800/60",
+      ];
+
+      document.querySelectorAll(".nav-item").forEach((btn) => {
+        const isActive = btn.getAttribute("data-nav") === sectionId;
+        if (isActive) {
+          btn.setAttribute("aria-current", "page");
+          btn.classList.remove(...INACTIVE_NAV_CLASSES);
+          btn.classList.add(...ACTIVE_NAV_CLASSES);
+        } else {
+          btn.removeAttribute("aria-current");
+          btn.classList.remove(...ACTIVE_NAV_CLASSES);
+          btn.classList.add(...INACTIVE_NAV_CLASSES);
+        }
+      });
+
+      closeMobileSidebar();
+    }
+
+    function openMobileSidebar() {
+      document.getElementById("sidebar").classList.remove("-translate-x-full");
+      document.getElementById("sidebar-backdrop").classList.remove("hidden");
+    }
+
+    function closeMobileSidebar() {
+      document.getElementById("sidebar").classList.add("-translate-x-full");
+      document.getElementById("sidebar-backdrop").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // GUARD MODE & CONFIRMATION MODALS
+    // =========================================================================
+    function openGuardModal() {
+      const currentlyEnabled = state.appSettings.app_enabled !== false;
+      pendingGuardTargetEnabled = !currentlyEnabled;
+
+      const title = document.getElementById("guard-modal-title");
+      const desc = document.getElementById("guard-modal-desc");
+      const confirmBtn = document.getElementById("guard-modal-confirm");
+      const errEl = document.getElementById("guard-modal-error");
+      const pwInput = document.getElementById("guard-modal-password");
+
+      errEl.classList.add("hidden");
+      errEl.textContent = "";
+      pwInput.value = "";
+
+      if (pendingGuardTargetEnabled) {
+        title.textContent = "Resume MANUU Print App";
+        desc.textContent = "Enter your Guard Mode password to set app_enabled = true and reopen student uploads.";
+        confirmBtn.textContent = "Resume App";
+        confirmBtn.className = "focus-ring px-4 py-2.5 rounded-xl bg-emeraldAccent hover:bg-emerald-600 text-white text-sm font-semibold transition-colors";
+      } else {
+        title.textContent = "Discontinue / Pause App";
+        desc.textContent = "Enter your Guard Mode password to set app_enabled = false and display the maintenance message to users.";
+        confirmBtn.textContent = "Pause App";
+        confirmBtn.className = "focus-ring px-4 py-2.5 rounded-xl bg-sienna hover:bg-red-700 text-white text-sm font-semibold transition-colors";
+      }
+
+      document.getElementById("guard-modal").classList.remove("hidden");
+      setTimeout(() => pwInput.focus(), 20);
+    }
+
+    function closeGuardModal() {
+      pendingGuardTargetEnabled = null;
+      document.getElementById("guard-modal").classList.add("hidden");
+    }
+
+    function openConfirmModal(title, description, confirmLabel, onConfirm) {
+      pendingConfirmAction = onConfirm;
+      document.getElementById("confirm-modal-title").textContent = title;
+      document.getElementById("confirm-modal-desc").textContent = description;
+      document.getElementById("confirm-modal-ok").textContent = confirmLabel;
+      document.getElementById("confirm-modal").classList.remove("hidden");
+    }
+
+    function closeConfirmModal() {
+      pendingConfirmAction = null;
+      document.getElementById("confirm-modal").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // MUTATION HANDLERS
+    // =========================================================================
+    async function saveMaintenanceMessage() {
+      const btn = document.getElementById("save-message-btn");
+      const message = document.getElementById("maintenance-message-input").value.trim();
+      btn.disabled = true;
+      try {
+        const client = getSupabaseClient();
+        const { error } = await client
+          .from("app_settings")
+          .update({
+            maintenance_message: message,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", state.appSettings.id ?? 1);
+        if (error) throw error;
+        await fetchAppSettings();
+        showToast("Maintenance message saved.", "success");
+      } catch (err) {
+        showToast(err && err.message ? err.message : "Failed to save message.", "error");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function applyGuardModeToggle(password) {
+      const errEl = document.getElementById("guard-modal-error");
+      const confirmBtn = document.getElementById("guard-modal-confirm");
+      const prevLabel = confirmBtn.textContent;
+      errEl.classList.add("hidden");
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = "Verifying...";
+
+      try {
+        const latestSettings = await fetchAppSettings();
+        const expectedGuardPw = String(latestSettings.guard_mode_password ?? "");
+        if (!expectedGuardPw) {
+          errEl.textContent = "Guard Mode password is not configured in public.app_settings.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+        if (password !== expectedGuardPw) {
+          errEl.textContent = "Incorrect Guard Mode password. No changes were made.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        const nextEnabled = pendingGuardTargetEnabled;
+        const message = document.getElementById("maintenance-message-input").value.trim();
+        const client = getSupabaseClient();
+        const { error } = await client
+          .from("app_settings")
+          .update({
+            app_enabled: nextEnabled,
+            guard_mode_enabled: !nextEnabled,
+            maintenance_message: message || state.appSettings.maintenance_message,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", 1);
+        if (error) throw error;
+        closeGuardModal();
+        await fetchAppSettings();
+        showToast(nextEnabled ? "App resumed and LIVE." : "App paused via Guard Mode.", nextEnabled ? "success" : "neutral");
+      } catch (err) {
+        errEl.textContent = err && err.message ? err.message : "Failed to update app_settings.";
+        errEl.classList.remove("hidden");
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = prevLabel;
+      }
+    }
+
+    async function saveSecurityCredentials(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("security-error");
+      const saveBtn = document.getElementById("security-save-btn");
+      const newUsername = document.getElementById("sec-dev-username").value.trim();
+      const newDevPw = document.getElementById("sec-dev-password").value;
+      const newGuardPw = document.getElementById("sec-guard-password").value;
+      const currentPw = document.getElementById("sec-current-password").value;
+
+      errEl.classList.add("hidden");
+
+      if (!newUsername) {
+        errEl.textContent = "Developer username cannot be empty.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      if (!currentPw) {
+        errEl.textContent = "Enter your current Developer Password to save changes.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving...";
+
+      try {
+        const latestSettings = await fetchAppSettings();
+        if (currentPw !== String(latestSettings.dev_password ?? "")) {
+          errEl.textContent = "Current Developer Password is incorrect. No changes were saved.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        const updates = {
+          dev_username: newUsername,
+          updated_at: new Date().toISOString(),
+        };
+        if (newDevPw.trim() !== "") {
+          updates.dev_password = newDevPw;
+        }
+        if (newGuardPw.trim() !== "") {
+          updates.guard_mode_password = newGuardPw;
+        }
+
+        const client = getSupabaseClient();
+        const { error } = await client
+          .from("app_settings")
+          .update(updates)
+          .eq("id", 1);
+        if (error) throw error;
+
+        try {
+          sessionStorage.setItem(SESSION_USER_KEY, newUsername);
+        } catch (_) {}
+
+        document.getElementById("sec-dev-password").value = "";
+        document.getElementById("sec-guard-password").value = "";
+        document.getElementById("sec-current-password").value = "";
+
+        await fetchAppSettings();
+        showToast("Security & credentials updated in Supabase.", "success");
+      } catch (err) {
+        errEl.textContent = err && err.message ? err.message : "Failed to update credentials in Supabase.";
+        errEl.classList.remove("hidden");
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save Changes";
+      }
+    }
+
+    async function deleteSingleJob(id, token) {
+      try {
+        const client = getSupabaseClient();
+        const { error } = await client.from("print_jobs").delete().eq("id", id);
+        if (error) throw error;
+        await fetchPrintJobs();
+        showToast("Deleted job " + token + ".", "success");
+      } catch (err) {
+        showToast(err && err.message ? err.message : "Failed to delete row.", "error");
+      }
+    }
+
+    async function bulkDeleteExpiredJobs() {
+      const expiredRows = state.printJobs.filter((j) => isJobExpired(j, Date.now()));
+      if (expiredRows.length === 0) {
+        showToast("No expired jobs (expires_at_user <= now) to delete.", "neutral");
+        return;
+      }
+      openConfirmModal(
+        "Delete Expired Jobs",
+        "This will permanently delete " + expiredRows.length + " job(s) where expires_at_user is at or before now. Continue?",
+        "Delete " + expiredRows.length + " Expired",
+        async () => {
+          try {
+            const client = getSupabaseClient();
+            const nowIso = new Date().toISOString();
+            const { error } = await client.from("print_jobs").delete().lte("expires_at_user", nowIso);
+            if (error) throw error;
+            await fetchPrintJobs();
+            showToast("Deleted " + expiredRows.length + " expired job(s).", "success");
+          } catch (err) {
+            showToast(err && err.message ? err.message : "Bulk delete failed.", "error");
+          }
+        }
+      );
+    }
+
+    async function clearHiddenShopJobs() {
+      const hiddenRows = state.printJobs.filter((j) => j.shop_visible === false);
+      if (hiddenRows.length === 0) {
+        showToast("No hidden shop jobs (shop_visible = false) found.", "neutral");
+        return;
+      }
+      openConfirmModal(
+        "Clear Hidden Shop Jobs",
+        "This will permanently delete " + hiddenRows.length + " row(s) where shop_visible is false. Continue?",
+        "Clear " + hiddenRows.length + " Hidden",
+        async () => {
+          try {
+            const client = getSupabaseClient();
+            const { error } = await client.from("print_jobs").delete().eq("shop_visible", false);
+            if (error) throw error;
+            await fetchPrintJobs();
+            showToast("Cleared " + hiddenRows.length + " hidden shop job(s).", "success");
+          } catch (err) {
+            showToast(err && err.message ? err.message : "Failed to clear hidden jobs.", "error");
+          }
+        }
+      );
+    }
+
+    function exportQueueCsv() {
+      const filtered = filterPrintJobs(
+        state.printJobs,
+        state.searchQuery,
+        state.statusFilter,
+        state.locationFilter,
+        state.visibilityFilter
+      );
+      if (filtered.length === 0) {
+        showToast("No jobs to export.", "neutral");
+        return;
+      }
+      const csv = buildJobsCsv(filtered);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "manuu-print-jobs-" + getLocalTodayISO() + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Exported " + filtered.length + " job(s) to CSV.", "success");
+    }
+
+    async function copyText(text, triggerBtn) {
+      let copied = false;
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        } catch (_) {}
+      }
+      if (!copied) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          copied = document.execCommand("copy");
+        } catch (_) {}
+        ta.remove();
+      }
+
+      if (copied) {
+        if (triggerBtn) {
+          const prev = triggerBtn.textContent;
+          triggerBtn.textContent = "Copied";
+          setTimeout(() => { triggerBtn.textContent = prev; }, 1600);
+        }
+        showToast("SQL snippet copied to clipboard.", "success");
+      } else {
+        showToast("Could not copy automatically. Select the code block manually.", "error");
+      }
+    }
+
+    // =========================================================================
+    // AUTHENTICATION GATE
+    // =========================================================================
+    function isAuthenticated() {
+      try {
+        return sessionStorage.getItem(SESSION_KEY) === "1";
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function showDashboard() {
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("dashboard-app").classList.remove("hidden");
+      let activeUser = state.appSettings.dev_username || "";
+      if (!activeUser) {
+        try {
+          activeUser = sessionStorage.getItem(SESSION_USER_KEY) || "Admin";
+        } catch (_) {
+          activeUser = "Admin";
+        }
+      }
+      document.getElementById("sidebar-username").textContent = activeUser;
+      renderSqlTemplates();
+      setActiveSection(state.activeSection);
+      refreshAllData(false);
+      subscribeRealtime();
+    }
+
+    function lockDashboard() {
+      try {
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(SESSION_USER_KEY);
+      } catch (_) {}
+      teardownRealtime();
+      closeGuardModal();
+      closeConfirmModal();
+      document.getElementById("dashboard-app").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+      document.getElementById("login-password").value = "";
+      document.getElementById("login-error").classList.add("hidden");
+      document.getElementById("sec-current-password").value = "";
+      document.getElementById("sec-dev-password").value = "";
+      document.getElementById("sec-guard-password").value = "";
+    }
+
+    function wirePasswordToggle(buttonId, inputId) {
+      const btn = document.getElementById(buttonId);
+      const input = document.getElementById(inputId);
+      if (!btn || !input) return;
+      btn.addEventListener("click", () => {
+        const isPw = input.type === "password";
+        input.type = isPw ? "text" : "password";
+        const currentLabel = btn.getAttribute("aria-label") || "Show password";
+        btn.setAttribute(
+          "aria-label",
+          isPw ? currentLabel.replace(/^Show/i, "Hide") : currentLabel.replace(/^Hide/i, "Show")
+        );
+      });
+    }
+
+    // =========================================================================
+    // EVENT BINDINGS
+    // =========================================================================
+    function bindEvents() {
+      // Theme buttons
+      document.querySelectorAll('[data-action="toggle-theme"]').forEach((btn) => {
+        btn.addEventListener("click", toggleTheme);
+      });
+
+      // Login form (authenticates against public.app_settings row id = 1)
+      document.getElementById("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const u = document.getElementById("login-username").value.trim();
+        const p = document.getElementById("login-password").value;
+        const errEl = document.getElementById("login-error");
+        const submitBtn = document.getElementById("login-submit-btn");
+        const submitLabel = document.getElementById("login-submit-label");
+
+        if (!u || !p) {
+          errEl.textContent = "Please enter both username and password.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+
+        errEl.classList.add("hidden");
+        submitBtn.disabled = true;
+        submitLabel.textContent = "Verifying...";
+
+        try {
+          const settings = await fetchAppSettings();
+          const expectedUser = String(settings.dev_username ?? "");
+          const expectedPass = String(settings.dev_password ?? "");
+
+          if (!expectedUser || !expectedPass) {
+            errEl.textContent = "Developer credentials are not configured in public.app_settings.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+          if (u !== expectedUser || p !== expectedPass) {
+            errEl.textContent = "Invalid developer username or password.";
+            errEl.classList.remove("hidden");
+            return;
+          }
+
+          try {
+            sessionStorage.setItem(SESSION_KEY, "1");
+            sessionStorage.setItem(SESSION_USER_KEY, expectedUser);
+          } catch (_) {}
+          showDashboard();
+        } catch (err) {
+          errEl.textContent = err && err.message
+            ? "Unable to verify credentials: " + err.message
+            : "Unable to connect to Supabase to verify credentials.";
+          errEl.classList.remove("hidden");
+        } finally {
+          submitBtn.disabled = false;
+          submitLabel.textContent = "Unlock Dashboard";
+        }
+      });
+
+      // Password visibility toggles
+      wirePasswordToggle("toggle-login-pw", "login-password");
+      wirePasswordToggle("toggle-sec-dev-pw", "sec-dev-password");
+      wirePasswordToggle("toggle-sec-guard-pw", "sec-guard-password");
+      wirePasswordToggle("toggle-sec-current-pw", "sec-current-password");
+
+      // Security & Credentials form
+      document.getElementById("security-form").addEventListener("submit", saveSecurityCredentials);
+
+      // Navigation clicks (sidebar + inline quick buttons)
+      document.addEventListener("click", (e) => {
+        const navBtn = e.target.closest("[data-nav]");
+        if (navBtn) {
+          setActiveSection(navBtn.getAttribute("data-nav"));
+          return;
+        }
+
+        const copyBtn = e.target.closest("[data-copy-sql]");
+        if (copyBtn) {
+          const tpl = SQL_TEMPLATES.find((t) => t.id === copyBtn.getAttribute("data-copy-sql"));
+          if (tpl) copyText(tpl.sql, copyBtn);
+          return;
+        }
+
+        const delBtn = e.target.closest("[data-delete-id]");
+        if (delBtn) {
+          const id = delBtn.getAttribute("data-delete-id");
+          const token = delBtn.getAttribute("data-delete-token") || "this job";
+          openConfirmModal(
+            "Delete Print Job",
+            "Permanently remove " + token + " from public.print_jobs?",
+            "Delete Row",
+            () => deleteSingleJob(id, token)
+          );
+          return;
+        }
+
+        const statusBtn = e.target.closest(".status-filter-btn");
+        if (statusBtn) {
+          state.statusFilter = statusBtn.getAttribute("data-status-filter");
+          document.querySelectorAll(".status-filter-btn").forEach((b) => {
+            const active = b === statusBtn;
+            b.className = "status-filter-btn focus-ring px-3 py-1.5 text-xs rounded-lg transition-colors whitespace-nowrap " + (
+              active
+                ? "font-semibold bg-white dark:bg-darkCard text-ink dark:text-stone-100"
+                : "font-medium text-espresso dark:text-darkMuted hover:text-ink dark:hover:text-stone-100"
+            );
+          });
+          renderInspector();
+        }
+      });
+
+      // Mobile sidebar
+      document.getElementById("open-sidebar-btn").addEventListener("click", openMobileSidebar);
+      document.getElementById("close-sidebar-btn").addEventListener("click", closeMobileSidebar);
+      document.getElementById("sidebar-backdrop").addEventListener("click", closeMobileSidebar);
+
+      // Header actions
+      document.getElementById("refresh-btn").addEventListener("click", () => refreshAllData(true));
+      document.getElementById("logout-btn").addEventListener("click", lockDashboard);
+      document.getElementById("dismiss-error-btn").addEventListener("click", hideGlobalError);
+
+      // Guard Mode
+      document.getElementById("guard-toggle-btn").addEventListener("click", openGuardModal);
+      document.getElementById("save-message-btn").addEventListener("click", saveMaintenanceMessage);
+      document.getElementById("guard-modal-cancel").addEventListener("click", closeGuardModal);
+      document.getElementById("guard-modal-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        applyGuardModeToggle(document.getElementById("guard-modal-password").value);
+      });
+
+      // Generic confirm modal
+      document.getElementById("confirm-modal-cancel").addEventListener("click", closeConfirmModal);
+      document.getElementById("confirm-modal-ok").addEventListener("click", async () => {
+        const fn = pendingConfirmAction;
+        closeConfirmModal();
+        if (fn) await fn();
+      });
+
+      // Escape key closes modals
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (!document.getElementById("guard-modal").classList.contains("hidden")) closeGuardModal();
+          if (!document.getElementById("confirm-modal").classList.contains("hidden")) closeConfirmModal();
+          closeMobileSidebar();
+        }
+      });
+
+      // Inspector controls
+      document.getElementById("inspector-search").addEventListener("input", (e) => {
+        state.searchQuery = e.target.value;
+        renderInspector();
+      });
+      document.getElementById("location-filter").addEventListener("change", (e) => {
+        state.locationFilter = e.target.value;
+        renderInspector();
+      });
+      document.getElementById("visibility-filter").addEventListener("change", (e) => {
+        state.visibilityFilter = e.target.value;
+        renderInspector();
+      });
+      document.getElementById("bulk-delete-expired-btn").addEventListener("click", bulkDeleteExpiredJobs);
+      document.getElementById("clear-hidden-btn").addEventListener("click", clearHiddenShopJobs);
+      document.getElementById("export-csv-btn").addEventListener("click", exportQueueCsv);
+
+      // Update Supabase link if PROJECT_REF exists
+      if (PROJECT_REF) {
+        const link = document.getElementById("supabase-sql-link");
+        if (link) link.href = "https://supabase.com/dashboard/project/" + PROJECT_REF + "/sql/new";
+      }
+    }
+
+    // Boot
+    syncThemeButtons();
+    bindEvents();
+    if (isAuthenticated()) {
+      showDashboard();
+    } else {
+      fetchAppSettings().catch(() => {});
+    }
+  </script>
+</body>
+</html>

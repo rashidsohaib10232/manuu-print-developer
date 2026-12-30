@@ -1,0 +1,6 @@
+{
+  "name": "MANUU Print Developer Site",
+  "description": "Desktop-first web admin dashboard for MANUU Print with Supabase diagnostics, Guard Mode kill switch, daily print and earnings reports, database inspector, and SQL templates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
